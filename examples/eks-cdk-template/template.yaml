@@ -1,0 +1,89 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: eks-cdk-cluster
+  title: EKS Cluster (AWS CDK)
+  description: Create a new AWS EKS cluster project using AWS CDK (TypeScript).
+spec:
+  owner: user:guest
+  type: infrastructure
+  parameters:
+    - title: Project settings
+      required:
+        - name
+        - owner
+        - clusterName
+      properties:
+        name:
+          title: Name
+          type: string
+          description: Unique name of the component
+          ui:autofocus: true
+        owner:
+          title: Owner
+          type: string
+          description: Owner of the component
+          ui:field: OwnerPicker
+          ui:options:
+            allowedKinds:
+              - Group
+              - User
+        description:
+          title: Description
+          type: string
+        clusterName:
+          title: EKS cluster name
+          type: string
+          default: my-eks-cluster
+        kubernetesVersion:
+          title: Kubernetes version
+          type: string
+          default: "1.29"
+          enum:
+            - "1.27"
+            - "1.28"
+            - "1.29"
+            - "1.30"
+    - title: Repository
+      required:
+        - repoUrl
+      properties:
+        repoUrl:
+          title: Repository Location
+          type: string
+          ui:field: RepoUrlPicker
+          ui:options:
+            allowedHosts:
+              - github.com
+  steps:
+    - id: fetch-base
+      name: Fetch Base
+      action: fetch:template
+      input:
+        url: ./content
+        values:
+          name: ${{ parameters.name }}
+          owner: ${{ parameters.owner }}
+          description: ${{ parameters.description }}
+          clusterName: ${{ parameters.clusterName }}
+          kubernetesVersion: ${{ parameters.kubernetesVersion }}
+    - id: publish
+      name: Publish
+      action: publish:github
+      input:
+        description: ${{ parameters.description | default('EKS cluster via AWS CDK') }}
+        repoUrl: ${{ parameters.repoUrl }}
+        defaultBranch: main
+    - id: register
+      name: Register
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps['publish'].output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+  output:
+    links:
+      - title: Repository
+        url: ${{ steps['publish'].output.remoteUrl }}
+      - title: Open in catalog
+        icon: catalog
+        entityRef: ${{ steps['register'].output.entityRef }}
